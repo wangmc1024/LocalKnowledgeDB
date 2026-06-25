@@ -1,5 +1,4 @@
 """RAG 问答链模块 — 检索 + 生成，对接 OpenAI 兼容 API。"""
-
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough, RunnableParallel
@@ -16,8 +15,9 @@ RAG_PROMPT = ChatPromptTemplate.from_messages([
             "规则：\n"
             "1. 如果参考文档中有答案，请准确提取并组织语言输出。\n"
             "2. 在答案末尾用「📖 来源：<文件名>」标注所引用的文档。\n"
-            "3. 如果参考文档中没有相关信息，请明确回答「根据已有文档，无法回答该问题。」，不要编造。\n"
-            "4. 回答时使用中文。"
+            "3. 用户正常和你聊天,没有询问你专业知识时,正常回答即可"
+            "4. 如果参考文档中没有相关信息，请明确回答「根据已有文档，无法回答该问题。」，不要编造。\n"
+            "5. 回答时使用中文。"
         ),
     ),
     (

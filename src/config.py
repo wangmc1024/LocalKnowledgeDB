@@ -1,12 +1,12 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
-# OpenAI 兼容 API 配置（优先从环境变量读取）
-OPENAI_API_BASE = os.getenv("OPENAI_API_BASE", "https://api.openai.com/v1")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "sk-your-api-key")
-LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
+
+OPENAI_API_BASE = os.getenv("OPENAI_API_BASE")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+LLM_MODEL = os.getenv("LLM_MODEL")
 
 # Embedding 模型（优先使用本地路径，避免网络下载）
 EMBEDDING_MODEL = os.getenv(
@@ -38,3 +38,4 @@ COLLECTION_NAME = "knowledge_base"
 
 # 检索参数
 RETRIEVER_K = 4
+

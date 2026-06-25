@@ -6,3 +6,5 @@ data/*
 !data/.gitkeep
 venv/
 .venv/
+*.md
+!README.md

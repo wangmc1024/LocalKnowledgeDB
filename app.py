@@ -1,15 +1,6 @@
-# ===================== 【必须放在文件最顶部，所有import之前】 =====================
+"""Streamlit前端 """
 import os
-# 强制全局离线，阻断所有huggingface系列库的网络请求，解决httpx客户端关闭报错
-os.environ["HF_HUB_OFFLINE"] = "1"
-os.environ["TRANSFORMERS_OFFLINE"] = "1"
-os.environ["HF_DATASETS_OFFLINE"] = "1"
-os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
-# ==============================================================================
-
-"""Streamlit 前端 — 本地知识库问答 Agent。"""
 import tempfile
-
 import streamlit as st
 
 from src.config import (
@@ -38,53 +29,14 @@ st.title("📚 本地知识库问答 Agent")
 for key, default in [
     ("chain", None),
     ("messages", []),
-    ("llm_base", OPENAI_API_BASE),
-    ("llm_key", OPENAI_API_KEY),
-    ("llm_model", LLM_MODEL),
-    ("chunk_size", CHUNK_SIZE),
-    ("chunk_overlap", CHUNK_OVERLAP),
-    ("retriever_k", RETRIEVER_K),
 ]:
     if key not in st.session_state:
         st.session_state[key] = default
 
 
 
-
-# ── 辅助函数 ────────────────────────────────────────────────
-def _update_chain():
-    """供侧边栏按钮调用：用当前配置重建 chain."""
-    import src.config as cfg
-
-    cfg.OPENAI_API_BASE = st.session_state.llm_base
-    cfg.OPENAI_API_KEY = st.session_state.llm_key
-    cfg.LLM_MODEL = st.session_state.llm_model
-    cfg.CHUNK_SIZE = st.session_state.chunk_size
-    cfg.CHUNK_OVERLAP = st.session_state.chunk_overlap
-    cfg.RETRIEVER_K = st.session_state.retriever_k
-
-    try:
-        st.session_state.chain = build_rag_chain()
-        st.session_state.chain_valid = True
-    except Exception as e:
-        st.session_state.chain_valid = False
-        st.error(f"Chain 初始化失败: {e}")
-
-
 # ── 侧边栏 ─────────────────────────────────────────────────
 with st.sidebar:
-    st.header("⚙️ LLM 配置")
-    st.text_input("API Base URL", key="llm_base")
-    st.text_input("API Key", key="llm_key", type="password")
-    st.text_input("模型名", key="llm_model")
-    st.button("🔄 更新 Chain 配置", on_click=_update_chain, use_container_width=True)
-
-    st.divider()
-    st.header("📐 分块参数")
-    st.number_input("Chunk Size", min_value=128, max_value=4096, step=64, key="chunk_size")
-    st.number_input("Chunk Overlap", min_value=0, max_value=512, step=8, key="chunk_overlap")
-    st.number_input("检索 Top-K", min_value=1, max_value=20, step=1, key="retriever_k")
-
     st.divider()
     st.header("📄 文档管理")
 
@@ -153,26 +105,39 @@ for msg in st.session_state.messages:
                 for s in msg["sources"]:
                     st.caption(f"  • {s}")
 
-# 输入框 — 必须放在所有 st.chat_message 之后，主区域内不能有其它非 chat 元素
+# 输入框
 if prompt := st.chat_input("请输入你的问题..."):
-    # 添加用户消息
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    # 1. 先把用户消息存入状态，立刻单独渲染用户气泡
+    user_msg = {"role": "user", "content": prompt}
+    st.session_state.messages.append(user_msg)
+    # 单独绘制当前用户提问
+    with st.chat_message("user"):
+        st.markdown(prompt)
 
-    # 生成回答
+    # 2. 再执行耗时的RAG查询（此时页面已经显示用户问题）
     try:
         result = query(prompt)
         answer = result["answer"]
         sources = result["sources"]
-        st.session_state.messages.append({
+        ai_msg = {
             "role": "assistant",
             "content": answer,
             "sources": sources,
-        })
+        }
+        st.session_state.messages.append(ai_msg)
+        # 渲染AI回复气泡+参考来源
+        with st.chat_message("assistant"):
+            st.markdown(answer)
+            if sources:
+                with st.expander("📖 参考来源"):
+                    for s in sources:
+                        st.caption(f"  • {s}")
+
     except Exception as e:
-        st.session_state.messages.append({
+        err_msg = {
             "role": "assistant",
             "content": f"❌ 出错了：{e}",
-        })
-
-    # rerun 让历史循环统一渲染，避免重复显示
-    st.rerun()
+        }
+        st.session_state.messages.append(err_msg)
+        with st.chat_message("assistant"):
+            st.markdown(err_msg["content"])
